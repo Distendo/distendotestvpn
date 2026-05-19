@@ -1,0 +1,60 @@
+name: VPN Relay Deploy
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+
+  relay-build:
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create Relay Config
+        run: |
+
+          mkdir -p public
+
+          echo '{
+            "proxy":"https://corsproxy.io/?",
+            "relay":"github-actions",
+            "status":"online",
+            "updated":"'"$(date)"'"
+          }' > public/proxy.json
+
+      - name: Copy Site
+        run: |
+
+          cp index.html public/index.html
+
+      - name: Upload Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./public
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    runs-on: ubuntu-latest
+
+    needs: relay-build
+
+    steps:
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
