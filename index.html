@@ -1,188 +1,242 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Test Site</title>
-</head>
+<title>GitHub VPN Relay</title>
 
+<style>
+body{
+    margin:0;
+    background:#0d1117;
+    color:white;
+    font-family:Arial,sans-serif;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+}
+
+.panel{
+    width:520px;
+    background:#161b22;
+    border-radius:20px;
+    padding:25px;
+    box-shadow:0 0 30px rgba(0,0,0,0.5);
+}
+
+h1{
+    margin-top:0;
+}
+
+input,select{
+    width:100%;
+    padding:12px;
+    border:none;
+    border-radius:12px;
+    margin-top:10px;
+    background:#0d1117;
+    color:white;
+    box-sizing:border-box;
+}
+
+button{
+    width:100%;
+    padding:14px;
+    border:none;
+    border-radius:12px;
+    background:#238636;
+    color:white;
+    font-size:16px;
+    margin-top:12px;
+    cursor:pointer;
+}
+
+button:hover{
+    opacity:0.9;
+}
+
+.logs{
+    margin-top:15px;
+    background:#0d1117;
+    border-radius:12px;
+    padding:10px;
+    height:160px;
+    overflow:auto;
+    font-size:14px;
+}
+
+iframe{
+    width:100%;
+    height:260px;
+    margin-top:15px;
+    border:none;
+    border-radius:12px;
+    background:white;
+}
+
+.status{
+    margin-top:10px;
+    padding:10px;
+    background:#0d1117;
+    border-radius:12px;
+}
+</style>
+</head>
 <body>
 
-<h1>Test Site</h1>
+<div class="panel">
 
-<p>Сайт</p>
+<h1>GitHub VPN Relay</h1>
 
-<button onclick="testButton()">
-    Нажми меня
+<div class="status">
+    Статус:
+    <span id="status">OFFLINE</span>
+</div>
+
+<select id="nodeSelect">
+    <option>Loading nodes...</option>
+</select>
+
+<input
+    id="urlInput"
+    placeholder="https://example.com"
+>
+
+<button onclick="connectVPN()">
+Подключить VPN
 </button>
 
-<button onclick="showTime()">
-    Показать время
+<button onclick="openWebsite()">
+Открыть сайт
 </button>
 
-<button onclick="changeBackground()">
-    Сменить фон
-</button>
+<div class="logs" id="logs">
+[SYSTEM] Booting...
+</div>
 
-<button onclick="clearText()">
-    Очистить текст
-</button>
+<iframe id="frame"></iframe>
 
-<br><br>
-
-<input type="text" id="nameInput" placeholder="Введите текст">
-
-<button onclick="showInput()">
-    Показать текст
-</button>
-
-<button onclick="saveCookie()">
-    Сохранить Cookie
-</button>
-
-<button onclick="loadCookie()">
-    Загрузить Cookie
-</button>
-
-<button onclick="showAllCookies()">
-    Показать все Cookie
-</button>
-
-<button onclick="deleteCookies()">
-    Удалить Cookie
-</button>
-
-<p id="output"></p>
-
-<hr>
-
-<h3>Все Cookie:</h3>
-<pre id="cookiesBox"></pre>
+</div>
 
 <script>
 
-function testButton() {
-    document.getElementById("output").innerText =
-        "Нажата кнопка!";
+const logs = document.getElementById("logs");
+const statusText = document.getElementById("status");
+const nodeSelect = document.getElementById("nodeSelect");
+const frame = document.getElementById("frame");
+
+let vpnNodes = [];
+let activeProxy = "";
+
+function log(text){
+    logs.innerHTML += "<br>" + text;
+    logs.scrollTop = logs.scrollHeight;
 }
 
-function showTime() {
-    const time = new Date();
+async function loadConfig(){
 
-    document.getElementById("output").innerText =
-        "Время: " + time.toLocaleTimeString();
-}
+    try{
 
-function changeBackground() {
+        /*
+            CHANGE THIS URL
+        */
 
-    const colors = [
-        "white",
-        "lightblue",
-        "lightgreen",
-        "lightyellow",
-        "lightgray",
-        "pink"
-    ];
+        const CONFIG_URL =
+        "https://YOUR_USERNAME.github.io/YOUR_REPO/proxy.json";
 
-    const randomColor =
-        colors[Math.floor(Math.random() * colors.length)];
+        log("[CONFIG] Loading relay config...");
 
-    document.body.style.background = randomColor;
-}
+        const res = await fetch(CONFIG_URL);
+        const data = await res.json();
 
-function clearText() {
-    document.getElementById("output").innerText = "";
-}
+        vpnNodes = data.nodes;
 
-function showInput() {
+        nodeSelect.innerHTML = "";
 
-    const text =
-        document.getElementById("nameInput").value;
+        vpnNodes.forEach((node,index)=>{
 
-    document.getElementById("output").innerText =
-        "Текст: " + text;
-}
+            const opt = document.createElement("option");
 
-/* COOKIE FUNCTIONS */
+            opt.value = index;
+            opt.innerText = node.name;
 
-function saveCookie() {
+            nodeSelect.appendChild(opt);
 
-    const text =
-        document.getElementById("nameInput").value;
+        });
 
-    document.cookie =
-        "savedText=" + encodeURIComponent(text) +
-        "; expires=Fri, 31 Dec 2030 23:59:59 UTC; path=/";
+        log("[CONFIG] Loaded " + vpnNodes.length + " nodes");
 
-    document.getElementById("output").innerText =
-        "Cookie сохранён!";
-}
+    }catch(e){
 
-function loadCookie() {
+        log("[ERROR] Cannot load proxy.json");
+        log(e);
 
-    const cookies = document.cookie.split(";");
-
-    for(let i = 0; i < cookies.length; i++) {
-
-        let cookie = cookies[i].trim();
-
-        if(cookie.startsWith("savedText=")) {
-
-            const value =
-                decodeURIComponent(
-                    cookie.substring("savedText=".length)
-                );
-
-            document.getElementById("output").innerText =
-                "Cookie: " + value;
-
-            return;
-        }
     }
 
-    document.getElementById("output").innerText =
-        "Cookie не найден!";
 }
 
-function showAllCookies() {
+function connectVPN(){
 
-    const box =
-        document.getElementById("cookiesBox");
+    if(vpnNodes.length === 0){
 
-    if(document.cookie === "") {
-        box.innerText = "Cookie пустые";
-    } else {
-        box.innerText = document.cookie;
-    }
-}
+        log("[VPN] No nodes available");
+        return;
 
-function deleteCookies() {
-
-    const cookies = document.cookie.split(";");
-
-    for(let i = 0; i < cookies.length; i++) {
-
-        const cookie =
-            cookies[i];
-
-        const eqPos =
-            cookie.indexOf("=");
-
-        const name =
-            eqPos > -1 ?
-            cookie.substr(0, eqPos).trim() :
-            cookie.trim();
-
-        document.cookie =
-            name +
-            "=;expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/";
     }
 
-    document.getElementById("output").innerText =
-        "Все Cookie удалены!";
+    const selected =
+    vpnNodes[nodeSelect.value];
 
-    document.getElementById("cookiesBox").innerText = "";
+    activeProxy = selected.proxy;
+
+    statusText.innerText =
+    "CONNECTED : " + selected.name;
+
+    log("[VPN] Connecting...");
+    log("[VPN] Node: " + selected.name);
+
+    document.body.style.background =
+    "#07140d";
+
+    setTimeout(()=>{
+
+        log("[VPN] Tunnel established");
+
+    },1000);
+
 }
+
+function openWebsite(){
+
+    const url =
+    document.getElementById("urlInput").value;
+
+    if(!url){
+
+        alert("Введите URL");
+        return;
+
+    }
+
+    if(!activeProxy){
+
+        alert("Сначала подключите VPN");
+        return;
+
+    }
+
+    log("[PROXY] Opening website...");
+    log("[PROXY] " + url);
+
+    const proxied =
+    activeProxy + encodeURIComponent(url);
+
+    frame.src = proxied;
+
+}
+
+loadConfig();
 
 </script>
 
